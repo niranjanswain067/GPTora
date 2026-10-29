@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPTora AI</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Marked.js for Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Highlight.js for code syntax highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fa-solid fa-sparkles"></i> GPTora</h2>
+                <button id="close-sidebar-btn" class="mobile-only"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <button id="new-chat-btn" class="primary-btn">
+                <i class="fa-solid fa-plus"></i> New Chat
+            </button>
+
+            <!-- Search Conversations -->
+            <div class="search-container">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search conversations..." />
+            </div>
+            
+            <div class="chat-history-container">
+                <h3>Recent</h3>
+                <ul id="chat-history-list">
+                    <!-- Chat items populated by JS -->
+                </ul>
+            </div>
+            
+            <div class="sidebar-footer">
+                <button id="settings-btn" class="secondary-btn">
+                    <i class="fa-solid fa-gear"></i> Settings
+                </button>
+            </div>
+        </nav>
+
+        <!-- Sidebar Backdrop for mobile -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="topbar">
+                <button id="open-sidebar-btn" class="mobile-only" aria-label="Open sidebar"><i class="fa-solid fa-bars"></i></button>
+                <div class="model-info interactive-model-badge" id="topbar-model-info" title="Click to view and switch models">
+                    <i class="fa-solid fa-microchip"></i> <span id="topbar-model-name">Loading model...</span>
+                </div>
+                <div class="topbar-actions">
+                    <!-- Export button (hidden until a conversation is loaded) -->
+                    <div class="export-wrapper" id="export-wrapper" style="display: none;">
+                        <button id="export-btn" class="topbar-icon-btn" title="Export conversation">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+                        <div class="export-dropdown" id="export-dropdown">
+                            <button class="export-option" data-format="md"><i class="fa-solid fa-file-lines"></i> Markdown (.md)</button>
+                            <button class="export-option" data-format="json"><i class="fa-solid fa-code"></i> JSON (.json)</button>
+                        </div>
+                    </div>
+                    <button id="theme-toggle-btn"><i class="fa-solid fa-moon"></i></button>
+                </div>
+            </header>
+
+            <!-- Welcome Screen -->
+            <div class="welcome-screen" id="welcome-screen">
+                <div class="welcome-logo">
+                    <i class="fa-solid fa-sparkles fa-3x"></i>
+                </div>
+                <h1>GPTora</h1>
+                <p class="tagline">Your Private Local AI</p>
+                <p class="subtitle">Ask anything and start a conversation.</p>
+                
+                <div class="suggestion-grid">
+                    <div class="suggestion-card" onclick="setInput('Explain quantum computing in simple terms')">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <h4>Explain Concept</h4>
+                        <p>Quantum computing in simple terms</p>
+                    </div>
+                    <div class="suggestion-card" onclick="setInput('Write a python script to parse a CSV file')">
+                        <i class="fa-solid fa-code"></i>
+                        <h4>Write Code</h4>
+                        <p>Python script to parse a CSV file</p>
+                    </div>
+                    <div class="suggestion-card" onclick="setInput('Brainstorm 5 ideas for a sci-fi novel')">
+                        <i class="fa-solid fa-brain"></i>
+                        <h4>Brainstorm</h4>
+                        <p>5 ideas for a sci-fi novel</p>
+                    </div>
+                    <div class="suggestion-card" onclick="setInput('Summarize the main events of World War II')">
+                        <i class="fa-solid fa-book-open"></i>
+                        <h4>Learn</h4>
+                        <p>Main events of World War II</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="chat-area" id="chat-area" style="display: none;">
+                <div class="messages-container" id="messages-container">
+                    <!-- Messages populated by JS -->
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="input-container">
+                <div class="input-box">
+                    <textarea id="message-input" placeholder="Message GPTora..." rows="1"></textarea>
+                    <button id="send-btn" class="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                    <button id="stop-btn" class="stop-btn" style="display: none;"><i class="fa-solid fa-stop"></i></button>
+                </div>
+                <div class="input-footer">
+                    GPTora can make mistakes. Consider verifying important information.
+                </div>
+            </div>
+        </main>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Settings</h2>
+                    <span class="close-modal">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <div class="settings-group">
+                        <h3>System Prompt</h3>
+                        <p class="settings-hint">Define a persona or instructions for the AI. This is prepended to every conversation.</p>
+                        <textarea id="system-prompt-input" class="system-prompt-textarea" placeholder="You are a helpful assistant..." rows="4"></textarea>
+                    </div>
+
+                    <div class="settings-group">
+                        <h3>Model Selection</h3>
+                        <p class="settings-hint">Select any GGUF model found in the Model directory.</p>
+                        <div class="model-select-row">
+                            <select id="model-select" class="model-select-dropdown">
+                                <option value="">Loading models...</option>
+                            </select>
+                            <button id="refresh-models-btn" class="secondary-btn icon-btn" title="Rescan model directory">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <h3>Model Info</h3>
+                        <p><strong>Name:</strong> <span id="setting-model-name">Loading...</span></p>
+                        <p><strong>Backend:</strong> <span id="setting-model-backend">Loading...</span></p>
+                    </div>
+
+                    <div class="settings-group">
+                        <h3>GPU Acceleration & Reload</h3>
+                        <p class="settings-hint">Number of model layers to offload to GPU. 0 = CPU only, -1 = all layers on GPU. Click below to load chosen model and GPU layers.</p>
+                        <div class="gpu-controls">
+                            <input type="number" id="gpu-layers-input" value="0" min="-1" max="999" title="GPU Layers" />
+                            <button id="reload-model-btn" class="accent-btn">
+                                <i class="fa-solid fa-rotate"></i> Load & Apply
+                            </button>
+                        </div>
+                        <p id="gpu-status-msg" class="settings-hint" style="margin-top: 8px;"></p>
+                    </div>
+                    
+                    <div class="settings-group">
+                        <h3>Generation Parameters</h3>
+                        <div class="setting-item">
+                            <label for="temp-slider">Temperature: <span id="temp-val">0.7</span></label>
+                            <input type="range" id="temp-slider" min="0" max="2" step="0.1" value="0.7">
+                        </div>
+                        <div class="setting-item">
+                            <label for="topp-slider">Top P: <span id="topp-val">0.9</span></label>
+                            <input type="range" id="topp-slider" min="0" max="1" step="0.05" value="0.9">
+                        </div>
+                        <div class="setting-item">
+                            <label for="max-tokens-input">Max Tokens</label>
+                            <input type="number" id="max-tokens-input" value="1024">
+                        </div>
+                    </div>
+                    
+                    <div class="settings-group">
+                        <h3>Data</h3>
+                        <button id="clear-all-btn" class="danger-btn">Clear All Conversations</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/chat.js"></script>
+</body>
+</html>

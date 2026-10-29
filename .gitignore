@@ -1,0 +1,35 @@
+# Large AI models
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.gguf
+*.bin
+Model/*.gguf
+model/*.gguf
+
+# Python virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local database & data files
+data/*.db
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment variables & secrets
+.env
+.env.*
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
