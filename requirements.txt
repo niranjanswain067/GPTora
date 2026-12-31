@@ -4,3 +4,5 @@ uvicorn
 llama-cpp-python
 pydantic
 markdown
+python-multipart
+pypdf

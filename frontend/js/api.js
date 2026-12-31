@@ -11,10 +11,16 @@ class ApiService {
         return res.json();
     }
 
-    static async reloadModel(gpuLayers, modelFilename = null) {
+    static async reloadModel(gpuLayers, modelFilename = null, contextSize = null, chatTemplate = null) {
         const payload = { gpu_layers: gpuLayers };
         if (modelFilename) {
             payload.model_filename = modelFilename;
+        }
+        if (contextSize !== null && !Number.isNaN(contextSize)) {
+            payload.context_size = contextSize;
+        }
+        if (chatTemplate) {
+            payload.chat_template = chatTemplate;
         }
         const res = await fetch(`${API_BASE}/model/reload`, {
             method: 'POST',
@@ -39,11 +45,31 @@ class ApiService {
         return res.json();
     }
 
-    static async createConversation(title) {
+    static async getConversationContext(id, systemPrompt = '') {
+        const params = new URLSearchParams();
+        if (systemPrompt && systemPrompt.trim()) {
+            params.set('system_prompt', systemPrompt.trim());
+        }
+        const qs = params.toString();
+        const res = await fetch(`${API_BASE}/conversations/${id}/context${qs ? '?' + qs : ''}`);
+        if (!res.ok) throw new Error('Failed to fetch context usage');
+        return res.json();
+    }
+
+    static async createConversation(title, systemPrompt = '') {
         const res = await fetch(`${API_BASE}/conversations`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title })
+            body: JSON.stringify({ title, system_prompt: systemPrompt })
+        });
+        return res.json();
+    }
+
+    static async updateConversationSystemPrompt(id, systemPrompt) {
+        const res = await fetch(`${API_BASE}/conversations/${id}/system-prompt`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ system_prompt: systemPrompt })
         });
         return res.json();
     }
@@ -105,5 +131,33 @@ class ApiService {
         for (const c of convs) {
             await this.deleteConversation(c.id);
         }
+    }
+
+    static async uploadDocument(conversationId, file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await fetch(`${API_BASE}/conversations/${conversationId}/documents`, {
+            method: 'POST',
+            body: formData
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `Failed to upload ${file.name}`);
+        }
+        return res.json();
+    }
+
+    static async getDocuments(conversationId) {
+        const res = await fetch(`${API_BASE}/conversations/${conversationId}/documents`);
+        if (!res.ok) throw new Error('Failed to load documents');
+        return res.json();
+    }
+
+    static async deleteDocument(documentId) {
+        const res = await fetch(`${API_BASE}/documents/${documentId}`, {
+            method: 'DELETE'
+        });
+        if (!res.ok) throw new Error('Failed to delete document');
+        return res.json();
     }
 }

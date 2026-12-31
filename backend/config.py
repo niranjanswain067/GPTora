@@ -59,17 +59,30 @@ def get_model_path(filename: str = None) -> str:
             
     raise FileNotFoundError(f"No .gguf model found in {m_dir}")
 
-# Default generation settings
+# Default generation settings (max_tokens=None means unlimited up to context window)
 DEFAULT_GEN_SETTINGS = {
     "temperature": 0.7,
     "top_p": 0.9,
     "top_k": 40,
-    "max_tokens": 1024,
+    "max_tokens": None,
     "repetition_penalty": 1.1,
 }
 
 # Context size
-CONTEXT_SIZE = 4096  # Sensible default for a 0.6B Qwen model
+CONTEXT_SIZE = int(os.environ.get("GPTORA_CONTEXT_SIZE", "4096"))
+
+# Chat template ('auto' uses the model's embedded GGUF template via llama.cpp)
+DEFAULT_CHAT_TEMPLATE = os.environ.get("GPTORA_CHAT_TEMPLATE", "auto")
+
+SUPPORTED_CHAT_TEMPLATES = [
+    {"id": "auto", "label": "Auto (GGUF Native)"},
+    {"id": "chatml", "label": "ChatML (Qwen / Yi)"},
+    {"id": "llama-3", "label": "Llama 3"},
+    {"id": "mistral-instruct", "label": "Mistral Instruct"},
+    {"id": "gemma", "label": "Gemma"},
+    {"id": "alpaca", "label": "Alpaca"},
+    {"id": "vicuna", "label": "Vicuna"},
+]
 
 # GPU layers (0 = CPU only, -1 = all layers on GPU)
 GPU_LAYERS = int(os.environ.get("GPTORA_GPU_LAYERS", "0"))

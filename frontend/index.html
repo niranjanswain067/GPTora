@@ -5,16 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GPTora AI</title>
     <link rel="stylesheet" href="css/style.css">
-    <!-- Marked.js for Markdown rendering -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <!-- Highlight.js for code syntax highlighting -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-    <!-- FontAwesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Marked.js for Markdown rendering (local offline bundle) -->
+    <script src="vendor/marked/marked.min.js"></script>
+    <!-- Highlight.js for code syntax highlighting (local offline bundle) -->
+    <link rel="stylesheet" href="vendor/highlight/atom-one-dark.min.css">
+    <script src="vendor/highlight/highlight.min.js"></script>
+    <!-- FontAwesome (local offline bundle) -->
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+    <!-- Inter Font (local offline bundle) -->
+    <link rel="stylesheet" href="vendor/fonts/inter.css">
+    <!-- Mermaid.js for Diagram Previews (local offline bundle) -->
+    <script src="vendor/mermaid/mermaid.min.js"></script>
 </head>
 <body class="dark-theme">
     <div class="app-container">
@@ -116,16 +117,46 @@
 
             <!-- Input Area -->
             <div class="input-container">
+                <div class="slash-menu" id="slash-menu" style="display: none;"></div>
+                <div class="attached-docs-bar" id="attached-docs-bar" style="display: none;"></div>
                 <div class="input-box">
+                    <input type="file" id="doc-upload-input" multiple style="display: none;" />
+                    <button id="attach-doc-btn" class="attach-btn" title="Attach local documents for Q&A"><i class="fa-solid fa-paperclip"></i></button>
                     <textarea id="message-input" placeholder="Message GPTora..." rows="1"></textarea>
                     <button id="send-btn" class="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
                     <button id="stop-btn" class="stop-btn" style="display: none;"><i class="fa-solid fa-stop"></i></button>
                 </div>
                 <div class="input-footer">
-                    GPTora can make mistakes. Consider verifying important information.
+                    <div class="context-meter" id="context-meter" title="Estimated context window usage">
+                        <span class="context-meter-label" id="context-meter-label">Context: 0 / 4,096 tokens (0%)</span>
+                        <div class="context-meter-track">
+                            <div class="context-meter-fill" id="context-meter-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <span class="footer-disclaimer">GPTora can make mistakes. Consider verifying important information.</span>
                 </div>
             </div>
         </main>
+
+        <!-- Live Artifact / Diagram Preview Pane -->
+        <aside class="artifact-pane" id="artifact-pane" style="display: none;">
+            <div class="artifact-header">
+                <div class="artifact-title-group">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span id="artifact-title">Artifact Preview</span>
+                    <span class="artifact-type-badge" id="artifact-type-badge">HTML</span>
+                </div>
+                <div class="artifact-actions">
+                    <button id="artifact-close-btn" class="topbar-icon-btn" title="Close preview">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="artifact-body" id="artifact-body">
+                <iframe id="artifact-iframe" class="artifact-iframe" sandbox="allow-scripts" style="display: none;"></iframe>
+                <div id="artifact-mermaid" class="artifact-mermaid" style="display: none;"></div>
+            </div>
+        </aside>
 
         <!-- Settings Modal -->
         <div id="settings-modal" class="modal">
@@ -136,8 +167,17 @@
                 </div>
                 <div class="modal-body">
                     <div class="settings-group">
-                        <h3>System Prompt</h3>
-                        <p class="settings-hint">Define a persona or instructions for the AI. This is prepended to every conversation.</p>
+                        <h3>System Prompt & Persona Preset</h3>
+                        <p class="settings-hint">Choose a built-in persona or write custom instructions for this conversation.</p>
+                        <div class="setting-item">
+                            <select id="persona-preset-select" class="model-select-dropdown">
+                                <option value="custom">Custom Persona</option>
+                                <option value="code">Code Assistant</option>
+                                <option value="summarizer">Summarizer</option>
+                                <option value="translator">Translator</option>
+                                <option value="sql">SQL Helper</option>
+                            </select>
+                        </div>
                         <textarea id="system-prompt-input" class="system-prompt-textarea" placeholder="You are a helpful assistant..." rows="4"></textarea>
                     </div>
 
@@ -158,11 +198,35 @@
                         <h3>Model Info</h3>
                         <p><strong>Name:</strong> <span id="setting-model-name">Loading...</span></p>
                         <p><strong>Backend:</strong> <span id="setting-model-backend">Loading...</span></p>
+                        <p><strong>Context Size:</strong> <span id="setting-model-ctx">Loading...</span></p>
+                        <p><strong>Chat Template:</strong> <span id="setting-model-template">Loading...</span></p>
                     </div>
 
                     <div class="settings-group">
-                        <h3>GPU Acceleration & Reload</h3>
-                        <p class="settings-hint">Number of model layers to offload to GPU. 0 = CPU only, -1 = all layers on GPU. Click below to load chosen model and GPU layers.</p>
+                        <h3>Model Configuration & Reload</h3>
+                        <div class="setting-item">
+                            <label for="context-size-select">Context Window (tokens)</label>
+                            <select id="context-size-select" class="model-select-dropdown">
+                                <option value="2048">2,048</option>
+                                <option value="4096" selected>4,096 (Default)</option>
+                                <option value="8192">8,192</option>
+                                <option value="16384">16,384</option>
+                                <option value="32768">32,768</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label for="chat-template-select">Chat Template</label>
+                            <select id="chat-template-select" class="model-select-dropdown">
+                                <option value="auto">Auto (GGUF Native)</option>
+                                <option value="chatml">ChatML (Qwen / Yi)</option>
+                                <option value="llama-3">Llama 3</option>
+                                <option value="mistral-instruct">Mistral Instruct</option>
+                                <option value="gemma">Gemma</option>
+                                <option value="alpaca">Alpaca</option>
+                                <option value="vicuna">Vicuna</option>
+                            </select>
+                        </div>
+                        <p class="settings-hint">Number of model layers to offload to GPU. 0 = CPU only, -1 = all layers on GPU. Click below to load chosen model, context size, template, and GPU layers.</p>
                         <div class="gpu-controls">
                             <input type="number" id="gpu-layers-input" value="0" min="-1" max="999" title="GPU Layers" />
                             <button id="reload-model-btn" class="accent-btn">
@@ -183,8 +247,8 @@
                             <input type="range" id="topp-slider" min="0" max="1" step="0.05" value="0.9">
                         </div>
                         <div class="setting-item">
-                            <label for="max-tokens-input">Max Tokens</label>
-                            <input type="number" id="max-tokens-input" value="1024">
+                            <label for="max-tokens-input">Max Tokens (0 = Unlimited)</label>
+                            <input type="number" id="max-tokens-input" value="0" min="0" placeholder="0 = Unlimited">
                         </div>
                     </div>
                     
